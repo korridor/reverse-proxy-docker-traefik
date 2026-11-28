@@ -30,7 +30,7 @@ jobs:
       -   name: 'Test hello-world'
           run: curl http://hello-world.test
       -   name: 'Output logs'
-          run: docker compose -f docker-compose.prod.yml logs
+          run: docker compose -f docker-compose.local.yml logs
 
   prod-setup:
     runs-on: ubuntu-latest
