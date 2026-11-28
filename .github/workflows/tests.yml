@@ -25,11 +25,12 @@ jobs:
     steps:
       -   name: 'Checkout code'
           uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
       -   name: 'Debug versions'
+          # Use the runner's preinstalled Docker: Traefik watches /var/run/docker.sock,
+          # so the containers must run on that same daemon (setup-docker-action starts a second one)
           run: |
               docker --version
+              docker compose version
       -   name: 'Add hosts to /etc/hosts'
           run: |
             echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
@@ -91,11 +92,12 @@ jobs:
     steps:
       -   name: 'Checkout code'
           uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
       -   name: 'Debug versions'
+          # Use the runner's preinstalled Docker: Traefik watches /var/run/docker.sock,
+          # so the containers must run on that same daemon (setup-docker-action starts a second one)
           run: |
             docker --version
+            docker compose version
       -   name: 'Add hosts to /etc/hosts'
           run: |
             echo "127.0.0.1 reverse-proxy.somedomain.com" | sudo tee -a /etc/hosts
