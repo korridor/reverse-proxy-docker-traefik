@@ -56,7 +56,8 @@ It uses:
          rule: Host(`reverse-proxy.somedomain.com`)
          # ...
    ```
-4. Replace password for admin account (in `configs/dynamic/dashboard.yml`) 
+4. Set the password for the dashboard (in `configs/dynamic/dashboard.yml`).
+   The shipped placeholder rejects every password, so the dashboard stays locked until you replace it.
     ```yaml
    http:
      # ...
@@ -64,10 +65,17 @@ It uses:
        dashboardauth:
          basicAuth:
            users:
-             - "user1:$2y$05$/x10KYbrHtswyR8POT.ny.H4fFd1n.0.IEiYiestWzE1QFkYIEI3m"
+             - "user1:CHANGE_ME_REPLACE_WITH_BCRYPT_HASH"
     ```  
-     - You can use a website like [this](https://hostingcanada.org/htpasswd-generator/) to generate the hash (use Bcrypt).
-     - Or generate it with: `echo $(htpasswd -nB user1)`
+     - Generate the bcrypt hash locally (you will be asked for the password):
+       ```bash
+       htpasswd -nBC 12 user1
+       ```
+     - If `htpasswd` is not installed, use Docker:
+       ```bash
+       docker run --rm -it httpd:2.4 htpasswd -nBC 12 user1
+       ```
+     - Do not use online generators: you would type your real password into someone else's website.
 5. Replace email for Let's encrypt (`mail@somedomain.com` in `configs/traefik.yml`)
     ```yaml
     certificatesResolvers:
@@ -131,11 +139,15 @@ services:
     labels:
       # ...
       - "traefik.http.routers.someservice.middlewares=someservice-auth"
-      - "traefik.http.middlewares.someservice-auth.basicauth.users=user1:$2y$05$/x10KYbrHtswyR8POT.ny.H4fFd1n.0.IEiYiestWzE1QFkYIEI3m"
+      - "traefik.http.middlewares.someservice-auth.basicauth.users=<escaped-bcrypt-hash>"
 ```
 
-You can generate the **escaped** hash with the following command: `echo $(htpasswd -nB user1) | sed -e s/\\$/\\$\\$/g`
-If you use a website like [this](https://hostingcanada.org/htpasswd-generator/) to generate the hash remember to escape the dollar signs (`$` -> `$$`) and use Bcrypt.
+Inside a Docker Compose file every `$` in the hash has to be escaped as `$$`.
+You can generate the **escaped** hash locally with the following command (you will be asked for the password):
+
+```bash
+htpasswd -nBC 12 user1 | sed -e 's/\$/\$\$/g'
+```
 
 **Specifying port if service exposes multiple ports**
 
