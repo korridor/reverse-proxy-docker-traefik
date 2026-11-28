@@ -1,51 +1,107 @@
-on: push
+on:
+  push:
+  pull_request:
 name: Tests
+permissions:
+  contents: read
 jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      -   name: 'Checkout code'
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      -   name: 'Validate Docker Compose files'
+          run: |
+            for file in docker-compose.*.yml examples/docker-compose.*.yml tests/docker-compose.*.yml; do
+              [ -e "${file}" ] || continue
+              echo "Validating ${file}"
+              docker compose -f "${file}" config --quiet
+            done
+      -   name: 'Lint GitHub Actions workflows'
+          run: docker run --rm --volume "${PWD}:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+
   local-setup:
     runs-on: ubuntu-latest
     steps:
       -   name: 'Checkout code'
-          uses: actions/checkout@v7
-      -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@v5
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       -   name: 'Debug versions'
+          # Use the runner's preinstalled Docker: Traefik watches /var/run/docker.sock,
+          # so the containers must run on that same daemon (setup-docker-action starts a second one)
           run: |
               docker --version
+              docker compose version
       -   name: 'Add hosts to /etc/hosts'
           run: |
-            sudo echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
-            sudo echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
       -   name: 'Copy configuration files'
           run: cp -r configs-local configs
       -   name: 'Create empty certificate files'
           run: |
             echo "{}" > certificates/acme.json
             chmod 600 certificates/acme.json
+      -   name: 'Create local certificate'
+          # Stands in for the mkcert certificate from the readme. Without it Traefik cannot create its default certificate store and HTTPS fails.
+          run: |
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=*.test" -addext "subjectAltName=DNS:*.test" \
+              -keyout certificates/local.key.pem -out certificates/local.cert.pem
       -   name: 'Start reverse proxy with local setup'
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test dashboard'
-          run: curl http://reverse-proxy.test/dashboard/#/
+          run: curl --fail --silent --show-error --output /dev/null http://reverse-proxy.test/dashboard/
       -   name: 'Start hello-world example'
-          run: cd examples && docker compose -f docker-compose.local.yml up -d
+          working-directory: examples
+          run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl http://hello-world.test
-      -   name: 'Output logs'
-          run: docker compose -f docker-compose.prod.yml logs
+          # Traefik needs a moment to pick up new containers, so retry until the route exists
+          run: curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://hello-world.test
+      -   name: 'Start middleware test service'
+          run: docker compose -f tests/docker-compose.middlewares.yml up -d --wait
+      -   name: 'Check Traefik configuration via API'
+          env:
+            EXPECTED_ROUTERS: traefik@file test@docker test-https@docker
+          run: tests/check-api.sh http://reverse-proxy.test
+      -   name: 'Test global middlewares'
+          run: tests/test-middlewares.sh
+      -   name: 'Test that reverse proxy is not reachable from the network'
+          run: |
+            HOST_IP=$(hostname -I | awk '{print $1}')
+            echo "Checking that Traefik does not answer on ${HOST_IP}"
+            if curl --silent --max-time 3 --header "Host: hello-world.test" "http://${HOST_IP}"; then
+              echo "Traefik is reachable on ${HOST_IP}:80, expected it to listen on 127.0.0.1 only"
+              exit 1
+            fi
+            if curl --silent --insecure --max-time 3 --header "Host: hello-world.test" "https://${HOST_IP}"; then
+              echo "Traefik is reachable on ${HOST_IP}:443, expected it to listen on 127.0.0.1 only"
+              exit 1
+            fi
+      -   name: 'Output reverse proxy logs'
+          if: always()
+          run: docker compose -f docker-compose.local.yml logs
+      -   name: 'Output hello-world logs'
+          if: always()
+          working-directory: examples
+          run: docker compose -f docker-compose.local.yml logs
+      -   name: 'Output middleware test service logs'
+          if: always()
+          run: docker compose -f tests/docker-compose.middlewares.yml logs
 
   prod-setup:
     runs-on: ubuntu-latest
     steps:
       -   name: 'Checkout code'
-          uses: actions/checkout@v7
-      -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@v5
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       -   name: 'Debug versions'
+          # Use the runner's preinstalled Docker: Traefik watches /var/run/docker.sock,
+          # so the containers must run on that same daemon (setup-docker-action starts a second one)
           run: |
             docker --version
+            docker compose version
       -   name: 'Add hosts to /etc/hosts'
           run: |
-            sudo echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
-            sudo echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 reverse-proxy.somedomain.com" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
       -   name: 'Copy configuration files'
           run: cp -r configs-prod configs
       -   name: 'Create empty certificate files'
@@ -54,11 +110,60 @@ jobs:
             chmod 600 certificates/acme.json
       -   name: 'Start reverse proxy with production setup'
           run: docker compose -f docker-compose.prod.yml up -d --wait
-      -   name: 'Test dashboard'
-          run: curl http://reverse-proxy.test/dashboard/#/
+      -   name: 'Test dashboard redirects HTTP to HTTPS'
+          run: |
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status: ${code}"
+            test "${code}" = "301"
+      -   name: 'Test dashboard requires authentication'
+          run: |
+            # No valid certificate can be issued in CI, so Traefik serves its default certificate (--insecure)
+            code=$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' https://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status without credentials: ${code}"
+            test "${code}" = "401"
+            # The shipped placeholder must not accept any password
+            code=$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' --user 'user1:CHANGE_ME' https://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status with placeholder credentials: ${code}"
+            test "${code}" = "401"
       -   name: 'Start hello-world example'
-          run: cd examples && docker compose -f docker-compose.prod.yml up -d
+          working-directory: examples
+          run: docker compose -f docker-compose.prod.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl http://hello-world.test
-      -   name: 'Output logs'
+          # Traefik needs a moment to pick up new containers, so retry until the route exists
+          run: curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://hello-world.test
+      -   name: 'Set test password for dashboard'
+          run: |
+            password=$(openssl rand -hex 16)
+            echo "::add-mask::${password}"
+            hash=$(docker run --rm httpd:2.4 htpasswd -nbBC 10 ci-user "${password}" | head -n 1 | cut -d: -f2)
+            sed -i "s#user1:CHANGE_ME_REPLACE_WITH_BCRYPT_HASH#ci-user:${hash}#" configs/dynamic/dashboard.yml
+            echo "DASHBOARD_PASSWORD=${password}" >> "${GITHUB_ENV}"
+            # Traefik watches the dynamic configuration, wait until the new password is active
+            for _ in $(seq 1 20); do
+              code=$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' --user "ci-user:${password}" https://reverse-proxy.somedomain.com/dashboard/)
+              if [ "${code}" = "200" ]; then
+                echo "Dashboard accepts the test password"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Dashboard did not accept the test password, last HTTP status: ${code}"
+            exit 1
+      -   name: 'Start middleware test service'
+          run: docker compose -f tests/docker-compose.middlewares.yml up -d --wait
+      -   name: 'Check Traefik configuration via API'
+          env:
+            EXPECTED_ROUTERS: traefik@file traefik-http-redirect@file test@docker test-https@docker
+          run: tests/check-api.sh https://reverse-proxy.somedomain.com --insecure --user "ci-user:${DASHBOARD_PASSWORD}"
+      -   name: 'Test global middlewares'
+          run: tests/test-middlewares.sh
+      -   name: 'Output reverse proxy logs'
+          if: always()
           run: docker compose -f docker-compose.prod.yml logs
+      -   name: 'Output hello-world logs'
+          if: always()
+          working-directory: examples
+          run: docker compose -f docker-compose.prod.yml logs
+      -   name: 'Output middleware test service logs'
+          if: always()
+          run: docker compose -f tests/docker-compose.middlewares.yml logs

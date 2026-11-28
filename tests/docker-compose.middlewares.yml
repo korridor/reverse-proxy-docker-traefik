@@ -1,0 +1,58 @@
+# Test service that uses the global middlewares from configs/dynamic/global-middlewares.yml.
+# Used by tests/test-middlewares.sh in the GitHub Actions workflow.
+services:
+  whoami:
+    image: traefik/whoami:v1.12.0
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=reverse-proxy-docker-traefik_routing"
+      - "traefik.http.services.whoami.loadbalancer.server.port=80"
+      # redirect-to-https
+      - "traefik.http.routers.mw-redirect-https.rule=Host(`redirect-https.test`)"
+      - "traefik.http.routers.mw-redirect-https.entrypoints=web"
+      - "traefik.http.routers.mw-redirect-https.middlewares=redirect-to-https@file"
+      - "traefik.http.routers.mw-redirect-https.service=whoami"
+      # hsts-minimal
+      - "traefik.http.routers.mw-hsts-minimal.rule=Host(`hsts-minimal.test`)"
+      - "traefik.http.routers.mw-hsts-minimal.entrypoints=websecure"
+      - "traefik.http.routers.mw-hsts-minimal.tls=true"
+      - "traefik.http.routers.mw-hsts-minimal.middlewares=hsts-minimal@file"
+      - "traefik.http.routers.mw-hsts-minimal.service=whoami"
+      # hsts-standard
+      - "traefik.http.routers.mw-hsts-standard.rule=Host(`hsts-standard.test`)"
+      - "traefik.http.routers.mw-hsts-standard.entrypoints=websecure"
+      - "traefik.http.routers.mw-hsts-standard.tls=true"
+      - "traefik.http.routers.mw-hsts-standard.middlewares=hsts-standard@file"
+      - "traefik.http.routers.mw-hsts-standard.service=whoami"
+      # hsts-full
+      - "traefik.http.routers.mw-hsts-full.rule=Host(`hsts-full.test`)"
+      - "traefik.http.routers.mw-hsts-full.entrypoints=websecure"
+      - "traefik.http.routers.mw-hsts-full.tls=true"
+      - "traefik.http.routers.mw-hsts-full.middlewares=hsts-full@file"
+      - "traefik.http.routers.mw-hsts-full.service=whoami"
+      # redirect-non-www-to-www
+      - "traefik.http.routers.mw-to-www-http.rule=Host(`to-www.test`) || Host(`www.to-www.test`)"
+      - "traefik.http.routers.mw-to-www-http.entrypoints=web"
+      - "traefik.http.routers.mw-to-www-http.middlewares=redirect-non-www-to-www@file"
+      - "traefik.http.routers.mw-to-www-http.service=whoami"
+      - "traefik.http.routers.mw-to-www-https.rule=Host(`to-www.test`) || Host(`www.to-www.test`)"
+      - "traefik.http.routers.mw-to-www-https.entrypoints=websecure"
+      - "traefik.http.routers.mw-to-www-https.tls=true"
+      - "traefik.http.routers.mw-to-www-https.middlewares=redirect-non-www-to-www@file"
+      - "traefik.http.routers.mw-to-www-https.service=whoami"
+      # redirect-www-to-non-www
+      - "traefik.http.routers.mw-to-non-www-http.rule=Host(`to-non-www.test`) || Host(`www.to-non-www.test`)"
+      - "traefik.http.routers.mw-to-non-www-http.entrypoints=web"
+      - "traefik.http.routers.mw-to-non-www-http.middlewares=redirect-www-to-non-www@file"
+      - "traefik.http.routers.mw-to-non-www-http.service=whoami"
+      - "traefik.http.routers.mw-to-non-www-https.rule=Host(`to-non-www.test`) || Host(`www.to-non-www.test`)"
+      - "traefik.http.routers.mw-to-non-www-https.entrypoints=websecure"
+      - "traefik.http.routers.mw-to-non-www-https.tls=true"
+      - "traefik.http.routers.mw-to-non-www-https.middlewares=redirect-www-to-non-www@file"
+      - "traefik.http.routers.mw-to-non-www-https.service=whoami"
+    networks:
+      - reverse-proxy
+networks:
+  reverse-proxy:
+    name: reverse-proxy-docker-traefik_routing
+    external: true
