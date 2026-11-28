@@ -20,4 +20,4 @@ http:
     dashboardauth:
       basicAuth:
         users:
-          - "user1:$2y$05$/x10KYbrHtswyR8POT.ny.H4fFd1n.0.IEiYiestWzE1QFkYIEI3m"
+          - "user1:CHANGE_ME_REPLACE_WITH_BCRYPT_HASH" # Placeholder: rejects every password until replaced
