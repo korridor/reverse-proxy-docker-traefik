@@ -1,13 +1,15 @@
 on: push
 name: Tests
+permissions:
+  contents: read
 jobs:
   local-setup:
     runs-on: ubuntu-latest
     steps:
       -   name: 'Checkout code'
-          uses: actions/checkout@v7
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@v5
+          uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
       -   name: 'Debug versions'
           run: |
               docker --version
@@ -48,9 +50,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       -   name: 'Checkout code'
-          uses: actions/checkout@v7
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       -   name: 'Setup Docker'
-          uses: docker/setup-docker-action@v5
+          uses: docker/setup-docker-action@3f1ab1ab0e29231562e4db4ca600c1a49653bac6 # v5.7.0
       -   name: 'Debug versions'
           run: |
             docker --version
