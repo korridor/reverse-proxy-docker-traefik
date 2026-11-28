@@ -5,6 +5,21 @@ name: Tests
 permissions:
   contents: read
 jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      -   name: 'Checkout code'
+          uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      -   name: 'Validate Docker Compose files'
+          run: |
+            for file in docker-compose.*.yml examples/docker-compose.*.yml tests/docker-compose.*.yml; do
+              [ -e "${file}" ] || continue
+              echo "Validating ${file}"
+              docker compose -f "${file}" config --quiet
+            done
+      -   name: 'Lint GitHub Actions workflows'
+          run: docker run --rm --volume "${PWD}:/repo" --workdir /repo rhysd/actionlint:1.7.12 -color
+
   local-setup:
     runs-on: ubuntu-latest
     steps:
