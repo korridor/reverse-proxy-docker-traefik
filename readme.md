@@ -18,6 +18,7 @@ It uses:
     + [SSL configuration](#ssl-configuration)
     + [Global middlewares](#global-middlewares)
     + [Access Logs](#access-logs)
+    + [Read-only container](#read-only-container)
  * [Setup for local development](#setup-for-local-development)
     + [Setting up traefik](#setting-up-traefik-1)
     + [Network exposure](#network-exposure)
@@ -214,6 +215,24 @@ To enable the Traefik access logs in the production configuration, open the file
 # Access logs
 accessLog: {}
 ```
+
+The access logs are written to stdout and can be viewed with `docker compose logs`.
+
+### Read-only container
+
+The production Traefik container runs with a read-only filesystem (`read_only: true`) and without the ability to gain new privileges (`no-new-privileges:true`).
+This limits what an attacker can do if Traefik is ever compromised.
+
+Traefik can only write to mounted volumes. If you write logs to files (`filePath` in `log` or `accessLog`) or use plugins, uncomment the matching volume in `docker-compose.yml`:
+
+```yaml
+    volumes:
+      # ...
+      - ./logs:/var/log/traefik
+      - ./plugins-storage:/plugins-storage
+```
+
+Without these volumes Traefik keeps running, but file logs are lost and plugins are disabled.
 
 ## Setup for local development
 

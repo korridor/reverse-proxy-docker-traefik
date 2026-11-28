@@ -14,6 +14,13 @@ services:
       - ./configs/traefik.yml:/etc/traefik/traefik.yml
       - ./configs/dynamic:/etc/traefik/dynamic
       - ./certificates/acme.json:/etc/traefik/acme/acme.json
+      # The container filesystem is read-only (see read_only below).
+      # Uncomment if you write logs to files or use plugins:
+      # - ./logs:/var/log/traefik
+      # - ./plugins-storage:/plugins-storage
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: [ "CMD", "traefik", "healthcheck", "--ping" ]
       interval: 5s
