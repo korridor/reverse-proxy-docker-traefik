@@ -40,6 +40,11 @@ jobs:
           run: |
             echo "{}" > certificates/acme.json
             chmod 600 certificates/acme.json
+      -   name: 'Create local certificate'
+          # Stands in for the mkcert certificate from the readme. Without it Traefik cannot create its default certificate store and HTTPS fails.
+          run: |
+            openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=*.test" -addext "subjectAltName=DNS:*.test" \
+              -keyout certificates/local.key.pem -out certificates/local.cert.pem
       -   name: 'Start reverse proxy with local setup'
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test dashboard'
@@ -49,10 +54,14 @@ jobs:
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test hello-world'
           run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+      -   name: 'Start middleware test service'
+          run: docker compose -f tests/docker-compose.middlewares.yml up -d --wait
       -   name: 'Check Traefik configuration via API'
           env:
             EXPECTED_ROUTERS: traefik@file test@docker test-https@docker
           run: tests/check-api.sh http://reverse-proxy.test
+      -   name: 'Test global middlewares'
+          run: tests/test-middlewares.sh
       -   name: 'Test that reverse proxy is not reachable from the network'
           run: |
             HOST_IP=$(hostname -I | awk '{print $1}')
@@ -72,6 +81,9 @@ jobs:
           if: always()
           working-directory: examples
           run: docker compose -f docker-compose.local.yml logs
+      -   name: 'Output middleware test service logs'
+          if: always()
+          run: docker compose -f tests/docker-compose.middlewares.yml logs
 
   prod-setup:
     runs-on: ubuntu-latest
@@ -133,10 +145,14 @@ jobs:
             done
             echo "Dashboard did not accept the test password, last HTTP status: ${code}"
             exit 1
+      -   name: 'Start middleware test service'
+          run: docker compose -f tests/docker-compose.middlewares.yml up -d --wait
       -   name: 'Check Traefik configuration via API'
           env:
             EXPECTED_ROUTERS: traefik@file traefik-http-redirect@file test@docker test-https@docker
           run: tests/check-api.sh https://reverse-proxy.somedomain.com --insecure --user "ci-user:${DASHBOARD_PASSWORD}"
+      -   name: 'Test global middlewares'
+          run: tests/test-middlewares.sh
       -   name: 'Output reverse proxy logs'
           if: always()
           run: docker compose -f docker-compose.prod.yml logs
@@ -144,3 +160,6 @@ jobs:
           if: always()
           working-directory: examples
           run: docker compose -f docker-compose.prod.yml logs
+      -   name: 'Output middleware test service logs'
+          if: always()
+          run: docker compose -f tests/docker-compose.middlewares.yml logs
