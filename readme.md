@@ -20,6 +20,7 @@ It uses:
     + [Access Logs](#access-logs)
  * [Setup for local development](#setup-for-local-development)
     + [Setting up traefik](#setting-up-traefik-1)
+    + [Network exposure](#network-exposure)
     + [Traefik dashboard](#traefik-dashboard-1)
     + [Connect docker compose service to reverse-proxy](#connect-docker-compose-service-to-reverse-proxy-1)
     + [Enable SSL locally](#enable-ssl-locally)
@@ -239,6 +240,22 @@ accessLog: {}
    ```bash
    docker compose logs
    ```
+
+### Network exposure
+
+By default the local setup only listens on `127.0.0.1`, so ports 80 and 443 are not reachable from other devices in your network.
+This protects your development sites and the Traefik dashboard (which has no password locally) when you are using a public Wi-Fi.
+
+If you want to access your local services from other devices (for example to test on a phone), create a `.env` file next to your `docker-compose.yml`:
+
+```bash
+TRAEFIK_BIND_IP=0.0.0.0
+```
+
+Then restart Traefik with `docker compose up -d`.
+
+> [!WARNING]
+> With `TRAEFIK_BIND_IP=0.0.0.0` everyone in your network can reach your local services and the Traefik dashboard.
 
 ### Traefik dashboard
 

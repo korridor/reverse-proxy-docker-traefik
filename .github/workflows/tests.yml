@@ -29,6 +29,18 @@ jobs:
           run: cd examples && docker compose -f docker-compose.local.yml up -d
       -   name: 'Test hello-world'
           run: curl http://hello-world.test
+      -   name: 'Test that reverse proxy is not reachable from the network'
+          run: |
+            HOST_IP=$(hostname -I | awk '{print $1}')
+            echo "Checking that Traefik does not answer on ${HOST_IP}"
+            if curl --silent --max-time 3 --header "Host: hello-world.test" "http://${HOST_IP}"; then
+              echo "Traefik is reachable on ${HOST_IP}:80, expected it to listen on 127.0.0.1 only"
+              exit 1
+            fi
+            if curl --silent --insecure --max-time 3 --header "Host: hello-world.test" "https://${HOST_IP}"; then
+              echo "Traefik is reachable on ${HOST_IP}:443, expected it to listen on 127.0.0.1 only"
+              exit 1
+            fi
       -   name: 'Output logs'
           run: docker compose -f docker-compose.local.yml logs
 
