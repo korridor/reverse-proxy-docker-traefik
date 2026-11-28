@@ -1,52 +1,52 @@
 # Traefik Setup with Docker Compose
 
-This is a reusable Traefik config for usage on a virtual server or for local development using Docker Compose.   
+This is a reusable Traefik configuration for use on a virtual server or for local development with Docker Compose.
 It uses:
  - [Traefik 3](https://traefik.io/traefik/)
  - [Docker](https://www.docker.com/)
- - [Let's encrypt](https://letsencrypt.org/) (Optional)
+ - [Let's Encrypt](https://letsencrypt.org/) (optional)
 
 > [!NOTE]
 > Check out **solidtime - The modern Open Source Time-Tracker** at [solidtime.io](https://www.solidtime.io)
 
-## Table of content
+## Table of contents
 
  * [Production setup](#production-setup)
-    + [Setting up traefik](#setting-up-traefik)
+    + [Setting up Traefik](#setting-up-traefik)
     + [Traefik dashboard](#traefik-dashboard)
-    + [Connect docker compose service to reverse-proxy](#connect-docker-compose-service-to-reverse-proxy)
+    + [Connect a Docker Compose service to the reverse proxy](#connect-a-docker-compose-service-to-the-reverse-proxy)
     + [SSL configuration](#ssl-configuration)
     + [Global middlewares](#global-middlewares)
     + [Access Logs](#access-logs)
     + [Read-only container](#read-only-container)
  * [Setup for local development](#setup-for-local-development)
-    + [Setting up traefik](#setting-up-traefik-1)
+    + [Setting up Traefik](#setting-up-traefik-1)
     + [Network exposure](#network-exposure)
     + [Traefik dashboard](#traefik-dashboard-1)
-    + [Connect docker compose service to reverse-proxy](#connect-docker-compose-service-to-reverse-proxy-1)
+    + [Connect a Docker Compose service to the reverse proxy](#connect-a-docker-compose-service-to-the-reverse-proxy-1)
     + [Enable SSL locally](#enable-ssl-locally)
-    + [Enable SSL in the docker compose file](#enable-ssl-in-the-docker-compose-file)
+    + [Enable SSL in the Docker Compose file](#enable-ssl-in-the-docker-compose-file)
  * [FAQ](#faq)
  * [Credits](#credits)
  * [License](#license)
 
 ## Production setup
 
-### Setting up traefik
+### Setting up Traefik
 
-1. Clone repository
+1. Clone the repository
    ```bash
    git clone https://github.com/korridor/reverse-proxy-docker-traefik.git
    cd reverse-proxy-docker-traefik
    ```
-2. Copy default config  
+2. Copy the default configuration
    ```bash
    cp docker-compose.prod.yml docker-compose.yml
    cp -r configs-prod configs
    echo "{}" > certificates/acme.json
    chmod 600 certificates/acme.json
    ```
-3. Replace domain for dashboard (`reverse-proxy.somedomain.com` in `configs/dynamic/dashboard.yml`)
+3. Replace the domain of the dashboard (`reverse-proxy.somedomain.com` in `configs/dynamic/dashboard.yml`)
    ```yaml
    http:
      routers:
@@ -78,7 +78,7 @@ It uses:
        ```
      - Do not use online generators: you would type your real password into someone else's website.
      - Keep the default bcrypt cost: Traefik checks the hash on every request, so a higher cost (`-C`) costs CPU on each request and makes the server easier to overload. Use a long random password instead.
-5. Replace email for Let's encrypt (`mail@somedomain.com` in `configs/traefik.yml`)
+5. Replace the email address for Let's Encrypt (`mail@somedomain.com` in `configs/traefik.yml`)
     ```yaml
     certificatesResolvers:
       letsencrypt:
@@ -86,7 +86,7 @@ It uses:
           # ...
           email: mail@somedomain.com
     ```
-6. Start container
+6. Start the container
    ```bash
    docker compose up -d
    ```
@@ -97,13 +97,13 @@ It uses:
 
 ### Traefik dashboard
 
-The Traefik dashboard is now available under:
+The Traefik dashboard is now available at:
 ```
 https://reverse-proxy.somedomain.com
 ```
-The dashboard shows you the configured routers, services, middleware, etc.
+The dashboard shows you the configured routers, services, middlewares, etc.
 
-### Connect docker compose service to reverse-proxy
+### Connect a Docker Compose service to the reverse proxy
 
 ```yaml
 version: '3.8'
@@ -132,7 +132,7 @@ services:
      - ...
 ```
 
-**Password protection for service with basic auth**
+**Password protection for a service with basic auth**
 
 ```yaml
 services:
@@ -151,9 +151,9 @@ You can generate the **escaped** hash locally with the following command (you wi
 htpasswd -nB user1 | sed -e 's/\$/\$\$/g'
 ```
 
-**Specifying port if service exposes multiple ports**
+**Specifying the port if a service exposes multiple ports**
 
-If your service exposes multiple ports Traefik does not know which one it should use.
+If your service exposes multiple ports, Traefik does not know which one it should use.
 With this line you can select one:
 
 ```yaml
@@ -167,7 +167,7 @@ services:
 
 ### SSL configuration
 
-Per default the SSL configuration is set so that [SSL Labs](https://www.ssllabs.com/) gives an `A` rating.
+By default, the SSL configuration is set so that [SSL Labs](https://www.ssllabs.com/) gives an `A` rating.
 
 If you want an `A+` rating, you need to use HSTS (HTTP Strict Transport Security).
 The setup includes a global middleware called `hsts-minimal@file` that can be used to activate HSTS in a simple setting.
@@ -196,14 +196,14 @@ Adds a permanent redirect to HTTPS.
 
 **redirect-non-www-to-www@file**
 
-Adds a permanent redirect (HTTP 301) from non-www domains to the HTTPS www domain
+Adds a permanent redirect (HTTP 301) from non-www domains to the HTTPS www domain.
 Examples:
 - `https://example.test` -> `https://www.example.test`
 - `http://example.test` -> `https://www.example.test`
 
 **redirect-www-to-non-www@file**
 
-Adds a permanent redirect (HTTP 301) from www domains to the HTTPS non-www domain
+Adds a permanent redirect (HTTP 301) from www domains to the HTTPS non-www domain.
 Examples:
 - `https://www.example.test` -> `https://example.test`
 - `http://www.example.test` -> `https://example.test`
@@ -239,24 +239,24 @@ Without these volumes Traefik keeps running, but file logs are lost and plugins 
 
 ### Setting up Traefik
 
-1. Clone repository
+1. Clone the repository
    ```bash
    git clone https://github.com/korridor/reverse-proxy-docker-traefik.git
    cd reverse-proxy-docker-traefik
    ```
-2. Copy default config  
+2. Copy the default configuration
    ```bash
    ln -s docker-compose.local.yml docker-compose.yml
    ln -s configs-local configs
    ```
    
-   If you want to change the configuration copy the configuration instead of creating a symlink.
+   If you want to change the configuration, copy it instead of creating a symlink.
    
    ```bash
    cp docker-compose.local.yml docker-compose.yml
    cp -r configs-local configs
    ```
-3. If you want you can change the domain of the traefik dashboard (`reverse-proxy.test` in `configs/dynamic/dashboard.yml`)
+3. Optionally, change the domain of the Traefik dashboard (`reverse-proxy.test` in `configs/dynamic/dashboard.yml`)
    ```yaml
    http:
      routers:
@@ -264,19 +264,19 @@ Without these volumes Traefik keeps running, but file logs are lost and plugins 
          rule: Host(`reverse-proxy.test`)
          # ...
    ```
-4. Start container
+4. Start the container
    ```bash
    docker compose up -d
    ```
-5. Check that traefik is running smoothly
+5. Check that Traefik is running smoothly
    ```bash
    docker compose logs
    ```
 
 ### Network exposure
 
-By default the local setup only listens on `127.0.0.1`, so ports 80 and 443 are not reachable from other devices in your network.
-This protects your development sites and the Traefik dashboard (which has no password locally) when you are using a public Wi-Fi.
+By default the local setup only listens on `127.0.0.1`, so ports 80 and 443 are not reachable from other devices on your network.
+This protects your development sites and the Traefik dashboard (which has no password locally) when you are on public Wi-Fi.
 
 If you want to access your local services from other devices (for example to test on a phone), create a `.env` file next to your `docker-compose.yml`:
 
@@ -287,17 +287,17 @@ TRAEFIK_BIND_IP=0.0.0.0
 Then restart Traefik with `docker compose up -d`.
 
 > [!WARNING]
-> With `TRAEFIK_BIND_IP=0.0.0.0` everyone in your network can reach your local services and the Traefik dashboard.
+> With `TRAEFIK_BIND_IP=0.0.0.0` everyone on your network can reach your local services and the Traefik dashboard.
 
 ### Traefik dashboard
 
-The Traefik dashboard is now available under:
+The Traefik dashboard is now available at:
 ```
 http://reverse-proxy.test
 ```
 The dashboard shows you the configured routers, services, middlewares, etc.
 
-### Connect docker compose service to reverse-proxy
+### Connect a Docker Compose service to the reverse proxy
 
 ```yaml
 version: '3.8'
@@ -320,7 +320,7 @@ services:
      - ...
 ```
 
-**Enabling service to send requests to itself (with someservice.test)**
+**Allowing a service to send requests to itself (via someservice.test)**
 
 ```yaml
 services:
@@ -330,10 +330,10 @@ services:
       - "someservice.test:10.100.100.10"
 ```
 
-**Specifying port if service exposes multiple ports**
+**Specifying the port if a service exposes multiple ports**
 
-If your service exposes multiple ports Traefik does not know which one it should use.
-With this config line you can select one:
+If your service exposes multiple ports, Traefik does not know which one it should use.
+With this line you can select one:
 
 ```yaml
 services:
@@ -361,7 +361,7 @@ Now install the local CA:
 mkcert -install
 ```
 
-3. Generate certificate
+2. Generate a certificate
 
 Replace `someservice` with the domains that you are using for local development.
 
@@ -370,7 +370,7 @@ cd certificates
 mkcert -key-file local.key.pem -cert-file local.cert.pem "*.local" "*.test" "*.someservice.test" "*.someservice.local"
 ```
 
-### Enable SSL in the docker compose file
+### Enable SSL in the Docker Compose file
 
 ```yaml
 version: '3.8'
@@ -397,7 +397,7 @@ services:
 
 ## FAQ
 
-**I have a IPv6-only server, what do I need to change?**
+**I have an IPv6-only server, what do I need to change?**
 
 GitHub currently does not support cloning a repository over IPv6. You can clone from my Codeberg mirror instead:
 
@@ -409,7 +409,7 @@ git clone https://codeberg.org/korridor/reverse-proxy-docker-traefik.git
 
 I used the following resources to create this setup:
 
- - [Traefik docs](https://docs.traefik.io)
+ - [Traefik docs](https://doc.traefik.io/traefik/)
  - [Traefik v2 and Mastodon, a wonderful couple! by Nicolas Inden](https://www.innoq.com/en/blog/traefik-v2-and-mastodon/)
  - [GitHub repo traefik-example by jamct](https://github.com/jamct/traefik-example)
 
