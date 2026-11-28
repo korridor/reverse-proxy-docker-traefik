@@ -53,7 +53,8 @@ jobs:
           working-directory: examples
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+          # Traefik needs a moment to pick up new containers, so retry until the route exists
+          run: curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://hello-world.test
       -   name: 'Start middleware test service'
           run: docker compose -f tests/docker-compose.middlewares.yml up -d --wait
       -   name: 'Check Traefik configuration via API'
@@ -126,7 +127,8 @@ jobs:
           working-directory: examples
           run: docker compose -f docker-compose.prod.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+          # Traefik needs a moment to pick up new containers, so retry until the route exists
+          run: curl --fail --silent --show-error --output /dev/null --retry 10 --retry-delay 1 --retry-all-errors http://hello-world.test
       -   name: 'Set test password for dashboard'
           run: |
             password=$(openssl rand -hex 16)

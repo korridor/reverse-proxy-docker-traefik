@@ -42,6 +42,12 @@ expect() {
   fi
 }
 
+# Traefik needs a moment to pick up new containers, wait until the test routers exist
+for _ in $(seq 1 15); do
+  case "$(request http://redirect-https.test/)" in 301\|*) break ;; esac
+  sleep 1
+done
+
 # Format: <status>|<location>|<strict-transport-security>
 expect "redirect-to-https" http://redirect-https.test/ "301|https://redirect-https.test/|"
 
