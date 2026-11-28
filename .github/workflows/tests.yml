@@ -17,8 +17,8 @@ jobs:
               docker --version
       -   name: 'Add hosts to /etc/hosts'
           run: |
-            sudo echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
-            sudo echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
       -   name: 'Copy configuration files'
           run: cp -r configs-local configs
       -   name: 'Create empty certificate files'
@@ -28,11 +28,12 @@ jobs:
       -   name: 'Start reverse proxy with local setup'
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test dashboard'
-          run: curl http://reverse-proxy.test/dashboard/#/
+          run: curl --fail --silent --show-error --output /dev/null http://reverse-proxy.test/dashboard/
       -   name: 'Start hello-world example'
-          run: cd examples && docker compose -f docker-compose.local.yml up -d
+          working-directory: examples
+          run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl http://hello-world.test
+          run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
       -   name: 'Test that reverse proxy is not reachable from the network'
           run: |
             HOST_IP=$(hostname -I | awk '{print $1}')
@@ -45,7 +46,12 @@ jobs:
               echo "Traefik is reachable on ${HOST_IP}:443, expected it to listen on 127.0.0.1 only"
               exit 1
             fi
-      -   name: 'Output logs'
+      -   name: 'Output reverse proxy logs'
+          if: always()
+          run: docker compose -f docker-compose.local.yml logs
+      -   name: 'Output hello-world logs'
+          if: always()
+          working-directory: examples
           run: docker compose -f docker-compose.local.yml logs
 
   prod-setup:
@@ -60,8 +66,8 @@ jobs:
             docker --version
       -   name: 'Add hosts to /etc/hosts'
           run: |
-            sudo echo "127.0.0.1 reverse-proxy.test" | sudo tee -a /etc/hosts
-            sudo echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 reverse-proxy.somedomain.com" | sudo tee -a /etc/hosts
+            echo "127.0.0.1 hello-world.test" | sudo tee -a /etc/hosts
       -   name: 'Copy configuration files'
           run: cp -r configs-prod configs
       -   name: 'Create empty certificate files'
@@ -70,11 +76,30 @@ jobs:
             chmod 600 certificates/acme.json
       -   name: 'Start reverse proxy with production setup'
           run: docker compose -f docker-compose.prod.yml up -d --wait
-      -   name: 'Test dashboard'
-          run: curl http://reverse-proxy.test/dashboard/#/
+      -   name: 'Test dashboard redirects HTTP to HTTPS'
+          run: |
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status: ${code}"
+            test "${code}" = "301"
+      -   name: 'Test dashboard requires authentication'
+          run: |
+            # No valid certificate can be issued in CI, so Traefik serves its default certificate (--insecure)
+            code=$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' https://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status without credentials: ${code}"
+            test "${code}" = "401"
+            # The shipped placeholder must not accept any password
+            code=$(curl --silent --show-error --insecure --output /dev/null --write-out '%{http_code}' --user 'user1:CHANGE_ME' https://reverse-proxy.somedomain.com/dashboard/)
+            echo "HTTP status with placeholder credentials: ${code}"
+            test "${code}" = "401"
       -   name: 'Start hello-world example'
-          run: cd examples && docker compose -f docker-compose.prod.yml up -d
+          working-directory: examples
+          run: docker compose -f docker-compose.prod.yml up -d --wait
       -   name: 'Test hello-world'
-          run: curl http://hello-world.test
-      -   name: 'Output logs'
+          run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+      -   name: 'Output reverse proxy logs'
+          if: always()
+          run: docker compose -f docker-compose.prod.yml logs
+      -   name: 'Output hello-world logs'
+          if: always()
+          working-directory: examples
           run: docker compose -f docker-compose.prod.yml logs
