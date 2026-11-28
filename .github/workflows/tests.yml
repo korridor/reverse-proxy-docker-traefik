@@ -49,6 +49,10 @@ jobs:
           run: docker compose -f docker-compose.local.yml up -d --wait
       -   name: 'Test hello-world'
           run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+      -   name: 'Check Traefik configuration via API'
+          env:
+            EXPECTED_ROUTERS: traefik@file test@docker test-https@docker
+          run: tests/check-api.sh http://reverse-proxy.test
       -   name: 'Test that reverse proxy is not reachable from the network'
           run: |
             HOST_IP=$(hostname -I | awk '{print $1}')
@@ -111,6 +115,28 @@ jobs:
           run: docker compose -f docker-compose.prod.yml up -d --wait
       -   name: 'Test hello-world'
           run: curl --fail --silent --show-error --output /dev/null http://hello-world.test
+      -   name: 'Set test password for dashboard'
+          run: |
+            password=$(openssl rand -hex 16)
+            echo "::add-mask::${password}"
+            hash=$(docker run --rm httpd:2.4 htpasswd -nbBC 10 ci-user "${password}" | head -n 1 | cut -d: -f2)
+            sed -i "s#user1:CHANGE_ME_REPLACE_WITH_BCRYPT_HASH#ci-user:${hash}#" configs/dynamic/dashboard.yml
+            echo "DASHBOARD_PASSWORD=${password}" >> "${GITHUB_ENV}"
+            # Traefik watches the dynamic configuration, wait until the new password is active
+            for _ in $(seq 1 20); do
+              code=$(curl --silent --insecure --output /dev/null --write-out '%{http_code}' --user "ci-user:${password}" https://reverse-proxy.somedomain.com/dashboard/)
+              if [ "${code}" = "200" ]; then
+                echo "Dashboard accepts the test password"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Dashboard did not accept the test password, last HTTP status: ${code}"
+            exit 1
+      -   name: 'Check Traefik configuration via API'
+          env:
+            EXPECTED_ROUTERS: traefik@file traefik-http-redirect@file test@docker test-https@docker
+          run: tests/check-api.sh https://reverse-proxy.somedomain.com --insecure --user "ci-user:${DASHBOARD_PASSWORD}"
       -   name: 'Output reverse proxy logs'
           if: always()
           run: docker compose -f docker-compose.prod.yml logs
