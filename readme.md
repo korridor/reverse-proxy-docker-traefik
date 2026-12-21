@@ -19,6 +19,7 @@ It uses:
     + [Global middlewares](#global-middlewares)
     + [Access Logs](#access-logs)
     + [Read-only container](#read-only-container)
+    + [IPv6](#ipv6)
  * [Setup for local development](#setup-for-local-development)
     + [Setting up Traefik](#setting-up-traefik-1)
     + [Network exposure](#network-exposure)
@@ -46,6 +47,8 @@ It uses:
    echo "{}" > certificates/acme.json
    chmod 600 certificates/acme.json
    ```
+   The `routing` network has IPv6 enabled, which needs Docker 27 or newer and IPv6 enabled on the server (check with `docker version`).
+   Otherwise Traefik does not start: remove `enable_ipv6: true` from `docker-compose.yml` (see [IPv6](#ipv6)).
 3. Replace the domain of the dashboard (`reverse-proxy.somedomain.com` in `configs/dynamic/dashboard.yml`)
    ```yaml
    http:
@@ -235,6 +238,35 @@ Traefik can only write to mounted volumes. If you write logs to files (`filePath
 
 Without these volumes Traefik keeps running, but file logs are lost and plugins are disabled.
 
+### IPv6
+
+The `routing` network has IPv6 enabled (`enable_ipv6: true`), which needs Docker 27 or newer.
+Docker picks a private IPv6 subnet for the network automatically and translates it to your server's public address, just like it does for IPv4.
+
+This matters for two reasons:
+
+- **IPv6-only servers**: Traefik needs IPv6 to reach Let's Encrypt. Without it, no certificates are issued or renewed. Services connected to the `routing` network also get outgoing IPv6 this way.
+- **Real client IPs**: Without IPv6 on the network, Docker forwards IPv6 visitors to Traefik over IPv4, and Traefik sees Docker's gateway address instead of the visitor's address. This breaks access logs and IP-based middlewares like `ipAllowList` or `rateLimit`.
+
+If your server does not support IPv6 at all (IPv6 disabled in the kernel) or runs an older Docker version, Traefik will not start. Remove `enable_ipv6: true` from your `docker-compose.yml` in that case.
+
+**Existing installations** keep working without IPv6, since `git pull` does not change your `docker-compose.yml`.
+To enable IPv6, add `enable_ipv6: true` to the `routing` network in your `docker-compose.yml`.
+Docker then has to recreate the network, which only works when no other container is connected to it:
+
+1. Stop all services that are connected to the `routing` network
+2. Recreate Traefik and the network
+   ```bash
+   docker compose down
+   docker compose up -d
+   ```
+3. Start your other services again
+
+> [!WARNING]
+> If you run `docker compose up -d` while other services are still connected, Docker stops Traefik and fails to recreate the network, so all your sites are offline. Run the steps above to recover.
+
+The same steps apply if you want to disable IPv6 again.
+
 ## Setup for local development
 
 ### Setting up Traefik
@@ -288,6 +320,10 @@ Then restart Traefik with `docker compose up -d`.
 
 > [!WARNING]
 > With `TRAEFIK_BIND_IP=0.0.0.0` everyone on your network can reach your local services and the Traefik dashboard.
+
+`127.0.0.1` and `0.0.0.0` are IPv4 addresses, so Traefik does not answer on IPv6 (`::1`).
+This is fine as long as your local domains point to `127.0.0.1` in `/etc/hosts`.
+If a domain only points to `::1`, use `TRAEFIK_BIND_IP=[::1]` instead (this disables IPv4).
 
 ### Traefik dashboard
 
@@ -403,6 +439,15 @@ GitHub currently does not support cloning a repository over IPv6. You can clone 
 
 ```bash
 git clone https://codeberg.org/korridor/reverse-proxy-docker-traefik.git
+```
+
+The production setup already enables IPv6 on the `routing` network (see [IPv6](#ipv6)), so Traefik can reach Let's Encrypt.
+If your services use other Docker networks to reach the internet, enable IPv6 on those as well:
+
+```yaml
+networks:
+  default:
+    enable_ipv6: true
 ```
 
 ## Credits
