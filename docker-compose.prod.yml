@@ -1,6 +1,9 @@
 networks:
   routing:
     driver: bridge
+    # Gives Traefik and every service on this network an IPv6 address (needs Docker 27 or newer).
+    # Required on IPv6-only servers and keeps the real client IP for IPv6 visitors.
+    enable_ipv6: true
 services:
   traefik:
     image: traefik:v3.7.10
