@@ -135,7 +135,7 @@ jobs:
           run: |
             password=$(openssl rand -hex 16)
             echo "::add-mask::${password}"
-            hash=$(docker run --rm httpd:2.4 htpasswd -nbBC 10 ci-user "${password}" | head -n 1 | cut -d: -f2)
+            hash=$(docker run --rm httpd:2.4@sha256:b331fa0fc25d9362650f51e6476c6438c3d6964692341e29c1fb5e519c1ad376 htpasswd -nbBC 10 ci-user "${password}" | head -n 1 | cut -d: -f2)
             sed -i "s#user1:CHANGE_ME_REPLACE_WITH_BCRYPT_HASH#ci-user:${hash}#" configs/dynamic/dashboard.yml
             echo "DASHBOARD_PASSWORD=${password}" >> "${GITHUB_ENV}"
             # Traefik watches the dynamic configuration, wait until the new password is active
