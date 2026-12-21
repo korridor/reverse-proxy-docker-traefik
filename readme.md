@@ -70,13 +70,14 @@ It uses:
     ```  
      - Generate the bcrypt hash locally (you will be asked for the password):
        ```bash
-       htpasswd -nBC 12 user1
+       htpasswd -nB user1
        ```
      - If `htpasswd` is not installed, use Docker:
        ```bash
-       docker run --rm -it httpd:2.4 htpasswd -nBC 12 user1
+       docker run --rm -it httpd:2.4 htpasswd -nB user1
        ```
      - Do not use online generators: you would type your real password into someone else's website.
+     - Keep the default bcrypt cost: Traefik checks the hash on every request, so a higher cost (`-C`) costs CPU on each request and makes the server easier to overload. Use a long random password instead.
 5. Replace the email address for Let's Encrypt (`mail@somedomain.com` in `configs/traefik.yml`)
     ```yaml
     certificatesResolvers:
@@ -147,7 +148,7 @@ Inside a Docker Compose file every `$` in the hash has to be escaped as `$$`.
 You can generate the **escaped** hash locally with the following command (you will be asked for the password):
 
 ```bash
-htpasswd -nBC 12 user1 | sed -e 's/\$/\$\$/g'
+htpasswd -nB user1 | sed -e 's/\$/\$\$/g'
 ```
 
 **Specifying the port if a service exposes multiple ports**
