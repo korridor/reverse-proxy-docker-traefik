@@ -254,13 +254,14 @@ If your server does not support IPv6 at all (IPv6 disabled in the kernel) or run
 To enable IPv6, add `enable_ipv6: true` to the `routing` network in your `docker-compose.yml`.
 Docker then has to recreate the network, which only works when no other container is connected to it:
 
-1. Stop all services that are connected to the `routing` network
+1. Run `docker compose down` in the project of every service that is connected to the `routing` network.
+   Do not use `docker compose stop`: stopped containers still refer to the old network and fail to start after it was recreated.
 2. Recreate Traefik and the network
    ```bash
    docker compose down
    docker compose up -d
    ```
-3. Start your other services again
+3. Start your other services again with `docker compose up -d`
 
 > [!WARNING]
 > If you run `docker compose up -d` while other services are still connected, Docker stops Traefik and fails to recreate the network, so all your sites are offline. Run the steps above to recover.
