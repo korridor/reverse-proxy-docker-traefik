@@ -1,9 +1,12 @@
 networks:
   routing:
     driver: bridge
+    # Gives Traefik and every service on this network an IPv6 address (needs Docker 27 or newer).
+    # Required on IPv6-only servers and keeps the real client IP for IPv6 visitors.
+    enable_ipv6: true
 services:
   traefik:
-    image: traefik:v3.7.10
+    image: traefik:v3.7.23
     restart: always
     container_name: reverse_proxy_traefik
     ports:
@@ -14,6 +17,16 @@ services:
       - ./configs/traefik.yml:/etc/traefik/traefik.yml
       - ./configs/dynamic:/etc/traefik/dynamic
       - ./certificates/acme.json:/etc/traefik/acme/acme.json
+      # The container filesystem is read-only (see read_only below).
+      # Uncomment if you write logs to files or use plugins:
+      # - ./logs:/var/log/traefik
+      # - ./plugins-storage:/plugins-storage
+    read_only: true
+    # Traefik buffers large request and response bodies in temporary files (buffering middleware)
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test: [ "CMD", "traefik", "healthcheck", "--ping" ]
       interval: 5s
