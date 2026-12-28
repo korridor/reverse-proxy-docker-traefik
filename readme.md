@@ -227,7 +227,7 @@ The access logs are written to stdout and can be viewed with `docker compose log
 The production Traefik container runs with a read-only filesystem (`read_only: true`) and without the ability to gain new privileges (`no-new-privileges:true`).
 This limits what an attacker can do if Traefik is ever compromised.
 
-Traefik can only write to mounted volumes. If you write logs to files (`filePath` in `log` or `accessLog`) or use plugins, uncomment the matching volume in `docker-compose.yml`:
+Traefik can only write to mounted volumes and to `/tmp`, which is kept in memory (`tmpfs`) and used by the `buffering` middleware for bodies over 1 MB. If you write logs to files (`filePath` in `log` or `accessLog`) or use plugins, uncomment the matching volume in `docker-compose.yml`:
 
 ```yaml
     volumes:

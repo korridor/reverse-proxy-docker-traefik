@@ -22,6 +22,9 @@ services:
       # - ./logs:/var/log/traefik
       # - ./plugins-storage:/plugins-storage
     read_only: true
+    # Traefik buffers large request and response bodies in temporary files (buffering middleware)
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
     healthcheck:
