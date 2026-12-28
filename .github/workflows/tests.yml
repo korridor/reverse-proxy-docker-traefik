@@ -47,7 +47,7 @@ jobs:
             openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=*.test" -addext "subjectAltName=DNS:*.test" \
               -keyout certificates/local.key.pem -out certificates/local.cert.pem
       -   name: 'Start reverse proxy with local setup'
-          run: docker compose -f docker-compose.local.yml up -d --wait
+          run: tests/start-reverse-proxy.sh docker-compose.local.yml
       -   name: 'Test dashboard'
           run: curl --fail --silent --show-error --output /dev/null http://reverse-proxy.test/dashboard/
       -   name: 'Start hello-world example'
@@ -109,7 +109,7 @@ jobs:
             echo "{}" > certificates/acme.json
             chmod 600 certificates/acme.json
       -   name: 'Start reverse proxy with production setup'
-          run: docker compose -f docker-compose.prod.yml up -d --wait
+          run: tests/start-reverse-proxy.sh docker-compose.prod.yml
       -   name: 'Test dashboard redirects HTTP to HTTPS'
           run: |
             code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' http://reverse-proxy.somedomain.com/dashboard/)
