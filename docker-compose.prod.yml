@@ -6,7 +6,7 @@ networks:
     enable_ipv6: true
 services:
   traefik:
-    image: traefik:v3.7.10
+    image: traefik:v3.7.23
     restart: always
     container_name: reverse_proxy_traefik
     ports:
