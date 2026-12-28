@@ -309,6 +309,7 @@ The same steps apply if you want to disable IPv6 again.
 
 By default the local setup only listens on `127.0.0.1`, so ports 80 and 443 are not reachable from other devices on your network.
 This protects your development sites and the Traefik dashboard (which has no password locally) when you are on public Wi-Fi.
+On Linux this needs Docker 28 or newer: with older versions, devices on the same local network can still reach ports published to `127.0.0.1` (see the [Docker docs](https://docs.docker.com/engine/network/port-publishing/)).
 
 If you want to access your local services from other devices (for example to test on a phone), create a `.env` file next to your `docker-compose.yml`:
 
